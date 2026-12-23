@@ -96,3 +96,34 @@ Chạy một lần, rồi mở lại terminal:
 | `Already punched in today` | Hôm nay đã chấm vào rồi, không có gì được gửi đi. |
 
 `.env`, `.env.backup`, `vpn/`, `.state/`, `report/` và `logs/` chứa mật khẩu, khóa 2FA, session và giờ làm của bạn: không gửi cho ai, không commit.
+
+## App Android
+
+Nằm trong `mobile/`, viết bằng React Native (Expo), dùng chung luật chấm công, ngày lễ và lịch với bản Windows (`lib/*.mjs`).
+
+- **Chấm công:** giờ hôm nay, chấm vào/ra (có hỏi lại), cả tháng, log, mở Blueprint đã đăng nhập sẵn.
+- **Lịch:** lịch 4 tháng, ngày lễ, bật/tắt tự chấm. Bật rồi thì khoảng 08:12 và 17:33 app tự bật VPN, đăng nhập và chấm, không cần mở app; xong có thông báo và VPN trở lại như cũ.
+  App chấm **dù bạn đang ở đâu**, khác bản Windows chỉ chấm khi bạn đang dùng máy. Ngày lễ và ngày có đơn nghỉ thì không chấm; nghỉ đột xuất thì bấm **Bỏ qua hôm nay** (tab Lịch hoặc thanh thông báo).
+  Không kết nối được thì thử lại 3 lần, cách nhau 3 phút, rồi báo. Máy tắt nguồn hoặc mất mạng lúc đó thì không chấm được.
+- **Tài khoản:** nhập tay hoặc chọn file `.env`; file `.ovpn` bắt buộc. Có thể mở file từ Zalo, Drive, app Tệp bằng clt-daily. Chưa có `.env` thì bấm Tải file mẫu: app lưu `clt-daily-mau.txt` vào Download để điền. Đang dùng app 2FA khác thì quét mã QR bằng camera, hoặc chọn ảnh mã QR, file xuất (Google Authenticator, Aegis, 2FAS, link `otpauth://`), rồi chọn mã nào của Blueprint, mã nào của VPN; ảnh được đọc ngay trên máy. Xóa hết dữ liệu thì app ngắt VPN trước. Thiếu gì thì popup hiện đúng mục đó; bấm Chấm công hoặc Lịch khi chưa đủ cũng mở popup này.
+  App ghi thêm một bản xem được ở `Documents/App/clt-daily/<user>/` (`clt-daily.env` và file `.ovpn`, **có mật khẩu**); tắt được trong tab này.
+  Lưu trong thư mục riêng của app (`files/clt-daily/`: `.env`, `vpn/*.ovpn`, `data.json`), app khác không đọc được.
+- **Kết nối:** 3 bước hiện rõ trên màn hình: VPN, đăng nhập Blueprint, đọc giờ. Đang chạy thì bấm Dừng được. Muốn tự bấm thì tắt "Tự kết nối khi mở app" trong Cấu hình.
+- **Thanh thông báo:** có dòng "clt-daily đang chạy" kèm giờ vào/ra hôm nay, đổi khi tới giờ chấm; bấm vào là mở app. Có nút Chấm vào/ra, Làm mới, Bỏ qua hôm nay: bấm là làm ngay, không mở app và **không hỏi lại**. Tắt trong tab Cấu hình. Nút Kết thúc trong tab Chấm công tắt VPN, bỏ thông báo và đóng app; lịch tự chấm vẫn chạy.
+- **Cấu hình:** liệt kê các quyền cần bật trong máy (OpenVPN, thông báo, tự khởi chạy, pin), mục nào thiếu thì có nút mở đúng trang. Chọn nền và màu cũng ở đây.
+  Máy Xiaomi: bật **Tự khởi chạy** (Autostart) cho clt-daily, không thì vuốt app là bị tắt hẳn.
+- **VPN:** cài [OpenVPN for Android](https://play.google.com/store/apps/details?id=de.blinkt.openvpn) thì app tự bật VPN, lần đầu Android hỏi quyền.
+  OpenVPN Connect không nhận mật khẩu từ app khác, nên với app đó chỉ có cách chép sẵn mật khẩu kèm mã 2FA để dán.
+  Mỗi tài khoản VPN chỉ được 2 máy cùng lúc; máy thứ 3 bị báo sai đăng nhập.
+
+```powershell
+cd D:\Projects\cltl-utilities\mobile
+pnpm install
+pnpm test          # thêm $env:CLV_LIVE_ENV='..\.env' để thử đăng nhập thật (không chấm)
+pnpm preview       # xem giao diện trên trình duyệt, dữ liệu giả
+pnpm dev           # sửa code là thấy ngay trên điện thoại (cắm USB), chạy trong app riêng "clt dev"; chấm trong đó vẫn là chấm thật
+pnpm dev --build   # sau khi sửa Kotlin, app.json, plugin hoặc thư viện
+pnpm apk           # ra android\app\build\outputs\apk\release\app-release.apk
+```
+
+Build APK cần JDK 17 và Android SDK có CMake 3.31.6 (`ANDROID_HOME`), chỉ cho điện thoại 64-bit. Xong thì xóa `node_modules` và `android` được, cần lại thì `pnpm install`.

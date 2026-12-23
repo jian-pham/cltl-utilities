@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "clt-daily",
+    "slug": "clt-daily",
+    "version": "2.11.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "platforms": ["android", "web"],
+    "android": {
+      "package": "com.cltl.daily",
+      "versionCode": 17,
+      "allowBackup": false,
+      "permissions": ["android.permission.USE_EXACT_ALARM"],
+      "blockedPermissions": ["android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.SYSTEM_ALERT_WINDOW"],
+      "adaptiveIcon": { "foregroundImage": "./assets/icon-foreground.png", "backgroundColor": "#ffffff" },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            { "scheme": "content", "mimeType": "application/x-openvpn-profile" },
+            { "scheme": "content", "mimeType": "application/octet-stream" }
+          ]
+        }
+      ]
+    },
+    "plugins": [["expo-notifications", { "color": "#1f56c4" }], ["expo-splash-screen", { "image": "./assets/splash-light.png", "imageWidth": 240, "backgroundColor": "#f5f7f6", "dark": { "image": "./assets/splash-dark.png", "backgroundColor": "#111715" } }], "./plugins/openvpn-query.js", "./plugins/windows-build.js", "./plugins/dev-app.js"]
+  }
+}

@@ -1,0 +1,9 @@
+node_modules/
+/android/
+dist/
+.expo/
+*.apk
+# Build output of the modules in modules/
+/modules/*/android/build/
+/modules/*/android/.cxx/
+/modules/*/android/.gradle/

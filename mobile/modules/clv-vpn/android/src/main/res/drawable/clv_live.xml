@@ -1,0 +1,7 @@
+<!-- Automatic punching is on: a clock whose hand goes round. -->
+<animation-list xmlns:android="http://schemas.android.com/apk/res/android" android:oneshot="false">
+  <item android:drawable="@drawable/clv_live_0" android:duration="600" />
+  <item android:drawable="@drawable/clv_live_1" android:duration="600" />
+  <item android:drawable="@drawable/clv_live_2" android:duration="600" />
+  <item android:drawable="@drawable/clv_live_3" android:duration="600" />
+</animation-list>

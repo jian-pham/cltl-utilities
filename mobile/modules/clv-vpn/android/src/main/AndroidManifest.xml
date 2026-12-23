@@ -1,0 +1,32 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- The status in the notification bar comes from a service that keeps running. -->
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+  <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <!-- The phone stays awake while it punches by itself. -->
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+  <application>
+    <service android:name="com.cltl.vpn.ActionService" android:exported="false" />
+    <activity android:name="com.cltl.vpn.ScanActivity" android:exported="false" android:screenOrientation="portrait" android:theme="@style/zxing_CaptureTheme" />
+    <receiver android:name="com.cltl.vpn.PunchReceiver" android:exported="false" />
+    <receiver android:name="com.cltl.vpn.StatusRestarter" android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+      </intent-filter>
+    </receiver>
+    <service android:name="com.cltl.vpn.StatusService" android:exported="false" android:foregroundServiceType="specialUse">
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Shows today's punch status in the notification bar" />
+    </service>
+  </application>
+  <!-- Android hides other apps by default. -->
+  <queries>
+    <package android:name="de.blinkt.openvpn" />
+    <package android:name="com.miui.securitycenter" />
+    <package android:name="com.google.android.documentsui" />
+    <package android:name="com.android.documentsui" />
+  </queries>
+</manifest>
