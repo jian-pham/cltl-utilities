@@ -1,0 +1,12 @@
+# Secrets
+.env
+.env.*
+!.env.example
+*.ovpn
+
+# Exported attendance page and daily logs
+report/
+logs/
+
+# Runtime state (session cookies)
+.state/

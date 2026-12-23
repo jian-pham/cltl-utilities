@@ -1,0 +1,160 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "clv: all (VPN + login + punch)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "all"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: all (dry run)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "all",
+        "--dry-run"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: open Blueprint",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "open"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: status",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "status"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: punch in",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "in"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: punch out",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "out"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: login (force)",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "login",
+        "--force"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: VPN status",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "vpn",
+        "status"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: VPN connect",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "vpn",
+        "connect"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    },
+    {
+      "name": "clv: VPN disconnect",
+      "type": "node",
+      "request": "launch",
+      "program": "${workspaceFolder}/clv.mjs",
+      "args": [
+        "vpn",
+        "disconnect"
+      ],
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "internalConsoleOptions": "neverOpen",
+      "skipFiles": [
+        "<node_internals>/**"
+      ]
+    }
+  ]
+}
