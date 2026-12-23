@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
 import { BackHandler, KeyboardAvoidingView, Modal, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { phonePage } from './blueprint-page.mjs';
 import { ImportSheet } from './ImportSheet';
 import { Floating, TabLine, TabPage } from './motion';
 import { WebView } from './native';
@@ -54,7 +55,7 @@ function BlueprintPage({ baseUrl, onClose }) {
           <Text bold size={17} style={{ flex: 1, paddingLeft: 8 }}>Blueprint</Text>
           <Button onPress={onClose} style={{ minHeight: 44 }}>Đóng</Button>
         </View>
-        <WebView source={{ uri: `${baseUrl}/UI_TAT_028` }} webviewDebuggingEnabled={__DEV__} originWhitelist={['https://*']} style={{ flex: 1 }} />
+        <WebView source={{ uri: `${baseUrl}/UI_TAT_028` }} injectedJavaScriptBeforeContentLoaded={phonePage} injectedJavaScript={phonePage} webviewDebuggingEnabled={__DEV__} originWhitelist={['https://*']} style={{ flex: 1 }} />
       </View>
     </Modal>
   );
