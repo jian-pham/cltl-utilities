@@ -30,7 +30,7 @@ function PictureIcon({ color }) {
 
 /** One account setting.
  Says by itself when it is missing or wrong. */
-export function Field({ clv, field, isFullName }) {
+export function Field({ clv, field }) {
   const theme = useTheme();
   const [isShown, setShown] = useState(false);
   const item = clv.checklist.find(({ key }) => key === field.key);
@@ -39,7 +39,7 @@ export function Field({ clv, field, isFullName }) {
   return (
     <View style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-        <Text bold size={14}>{isFullName ? `${field.group} – ${field.label}` : field.label}</Text>
+        <Text bold size={14}>{field.label}</Text>
         {isBad && <Text bold size={13} color={red}>✕ {item.text}</Text>}
         {!item && <Text muted size={13}>Không cần</Text>}
       </View>
@@ -55,7 +55,7 @@ export function Field({ clv, field, isFullName }) {
           </Pressable>
         )}
         {field.key.endsWith('TOTP_SECRET') && item && [
-          ['Quét mã QR', QrIcon, () => clv.scanQr(field.key)], ['Lấy khóa từ app 2FA hoặc ảnh', PictureIcon, isFullName ? clv.pickFiles : clv.openOtpImport],
+          ['Quét mã QR', QrIcon, () => clv.scanQr(field.key)], ['Lấy khóa từ app 2FA hoặc ảnh', PictureIcon, () => clv.pickFiles(field.key)],
         ].map(([label, Icon, onPress]) => (
           <Pressable
             key={label} accessibilityRole="button" accessibilityLabel={label} disabled={clv.isLocked} onPress={onPress}

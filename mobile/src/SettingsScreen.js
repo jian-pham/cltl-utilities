@@ -46,7 +46,7 @@ function VpnFile({ clv }) {
         <Text bold>File VPN (.ovpn)</Text>
         <View style={{ flexShrink: 1 }}><Pill tone={name ? 'ok' : 'bad'}>{name ? `✓ ${name}` : '✕ Chưa có'}</Pill></View>
       </View>
-      <Button primary={!name} disabled={clv.isLocked} onPress={clv.pickFiles} style={{ minHeight: 46 }}>{name ? 'Chọn file khác' : 'Chọn file'}</Button>
+      <Button primary={!name} disabled={clv.isLocked} onPress={() => clv.pickFiles()} style={{ minHeight: 46 }}>{name ? 'Chọn file khác' : 'Chọn file'}</Button>
     </Card>
   );
 }

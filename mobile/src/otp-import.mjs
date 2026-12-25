@@ -109,3 +109,18 @@ export const sortOtps = (items) => {
   const rank = ({ title }) => (Object.values(HINTS).some((hint) => hint.test(title)) ? 0 : 1);
   return [...items].sort((a, b) => rank(a) - rank(b));
 };
+/**
+ * Puts new 2FA keys where they belong. The newest always wins. With `wanted` only that setting changes.
+ * `lists` holds, for each setting, the keys to choose from; it is empty where there is nothing to choose.
+ */
+export function placeOtps({ values, lists = {}, items, wanted }) {
+  const next = { values: { ...values }, lists: { ...lists } };
+  if (!items.length) return next;
+  const guesses = guessOtps(items);
+  for (const key of wanted ? [wanted] : Object.keys(HINTS)) {
+    const secret = wanted && items.length === 1 ? items[0].secret : guesses[key];
+    if (secret) next.values[key] = secret;
+    next.lists[key] = secret && items.length === 1 ? [] : sortOtps(items);
+  }
+  return next;
+}

@@ -6,7 +6,7 @@ import { parseEnv as nodeParseEnv } from 'node:util';
 import { secondsToWait as desktopWait, totp as desktopTotp } from '../../lib/totp.mjs';
 import { BlueprintError, createBlueprint, encodeForm, localNow, parseForm, retryReads, siteDate } from '../src/blueprint.mjs';
 import { checkAll, copyFolder, DEFAULTS, findMistake, groupOf, parseEnv, recognise, writeEnv, writeTemplate } from '../src/settings.mjs';
-import { guessOtps, readOtps, secretOf } from '../src/otp-import.mjs';
+import { guessOtps, placeOtps, readOtps, secretOf } from '../src/otp-import.mjs';
 import { secondsToWait, totp } from '../src/totp.mjs';
 import { vpnWatcher, withCredentials } from '../src/vpn.mjs';
 
@@ -161,6 +161,18 @@ test('reminders skip weekends, holidays, leave and what is done', () => {
   assert.ok(!list.some(({ date }) => ['2026-12-26', '2026-12-27', '2027-01-01'].includes(date)));
   assert.equal(new Date(list[0].at).toISOString(), '2026-12-23T10:33:00.000Z');
   assert.deepEqual(todayPlan({ attendance, holidays, isOn: true, date: '2026-12-23', time: '18:00' }).punchOut, ['running', 'Chờ tự chấm']);
+});
+
+test('the newest 2FA key wins, and only where it was asked for', () => {
+  const values = { VPN_TOTP_SECRET: 'AAAA', BLUEPRINT_TOTP_SECRET: 'BBBB' };
+  const one = [{ secret: 'CCCC', title: 'Không tên' }];
+  assert.deepEqual(placeOtps({ values, items: one, wanted: 'VPN_TOTP_SECRET' }), { values: { ...values, VPN_TOTP_SECRET: 'CCCC' }, lists: { VPN_TOTP_SECRET: [] } });
+  // Nobody said what it is for: the user chooses.
+  assert.deepEqual(placeOtps({ values, items: one }), { values, lists: { VPN_TOTP_SECRET: one, BLUEPRINT_TOTP_SECRET: one } });
+  const both = [{ secret: 'DDDD', title: 'OpenVPN – me' }, { secret: 'EEEE', title: 'Blueprint – me' }];
+  assert.deepEqual(placeOtps({ values, items: both }).values, { VPN_TOTP_SECRET: 'DDDD', BLUEPRINT_TOTP_SECRET: 'EEEE' });
+  assert.deepEqual(placeOtps({ values, items: both, wanted: 'BLUEPRINT_TOTP_SECRET' }).values, { VPN_TOTP_SECRET: 'AAAA', BLUEPRINT_TOTP_SECRET: 'EEEE' });
+  assert.deepEqual(placeOtps({ values, items: [] }), { values, lists: {} });
 });
 
 test('every missing setting has a page to be filled in', () => {

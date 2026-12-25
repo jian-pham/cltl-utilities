@@ -6,9 +6,9 @@ import { isoDate, lastShownDay } from '../../lib/attendance-view.mjs';
 import { OUTCOMES, windowAt } from '../../lib/punch-rules.mjs';
 import { BlueprintError, createBlueprint, explain, isPermanent, localNow, retryReads } from './blueprint.mjs';
 import * as native from './native';
-import { guessOtps, mergeOtps, secretOf, sortOtps } from './otp-import.mjs';
+import { mergeOtps, placeOtps, secretOf } from './otp-import.mjs';
 import { autoDecision, duePunch, holidaysFrom, punchTimes, reminders, statusStates, usableData } from './plan.mjs';
-import { copyFolder, DEFAULTS, FIELDS, findMistake, recognise } from './settings.mjs';
+import { copyFolder, DEFAULTS, FIELDS, findMistake, groupOf, recognise } from './settings.mjs';
 import { secondsToWait, STEP, totp } from './totp.mjs';
 
 // Coming back to the app within this time does not read everything again, unless a punch is due.
@@ -47,7 +47,7 @@ function createClv() {
     // isLocked: the running job must not be interrupted.
     isLocked: false, isVpnOn: false, draft: { values: DEFAULTS, profile: null },
     // The popup for the account: whether it is open, and what the files chosen last were.
-    isImportOpen: false, imported: null, template: null, isOtpWanted: false, now: localNow(),
+    isImportOpen: false, imported: null, template: null, now: localNow(),
     // Ended by the user: no status until the app is opened again.
     isEnded: false,
   };
@@ -550,30 +550,49 @@ function createClv() {
     return `Đã lưu tài khoản và file VPN${await writeCopy()}`;
   });
 
-  /** Fill the form from files and show what is still missing. When nothing is, save at once. A single 2FA key goes to `wantedKey`. */
-  const takeFiles = async (files, wantedKey) => {
-    const found = files.map((file) => ({ name: file?.name ?? 'file không đọc được', ...(file && recognise(file)) }));
-    const values = Object.fromEntries(Object.entries(Object.assign({}, ...found.map((item) => item.values))).filter(([, value]) => value));
+  const readAll = (files) => files.map((file) => ({ name: file?.name ?? 'file không đọc được', ...(file && recognise(file)) }));
+  const otpsIn = (found) => mergeOtps(...found.map((item) => item.otps ?? []));
+  const valuesIn = (found) => Object.fromEntries(Object.entries(Object.assign({}, ...found.map((item) => item.values))).filter(([, value]) => value));
+
+  /** Fill the form from files and show what is still missing. When nothing is, save at once. What comes last replaces what was there. */
+  const takeFiles = async (files) => {
+    const found = readAll(files);
+    const values = valuesIn(found);
+    const items = otpsIn(found);
     const profile = found.find((item) => item.profile)?.profile ?? live.draft.profile;
-    const otps = sortOtps(mergeOtps(state.imported?.otps ?? [], ...found.map((item) => item.otps ?? [])));
+    const placed = placeOtps({ values: live.draft.values, lists: state.imported?.otps, items });
+    // A key that is written out in .env leaves nothing to choose.
+    const lists = Object.fromEntries(Object.entries(placed.lists).filter(([key]) => !values[key]));
     setMessage(null);
-    setImported({ at: Date.now(), otps, files: found.map((item) => ({
+    setImported({ otps: lists, files: found.map((item) => ({
       name: item.name, kind: item.profile ? 'profile' : item.values ? 'env' : item.otps ? 'otp' : null, problem: item.problem, count: FIELDS.filter(({ key }) => item.values?.[key]).length,
     })) });
     setImportOpen(true);
     if (!found.some((item) => item.profile || item.values || item.otps)) return;
-    const next = { ...live.draft.values, ...values };
-    // Only fills what is empty. The user sees the guess and can pick another key.
-    for (const [key, secret] of Object.entries(guessOtps(otps))) next[key] ||= secret;
-    const newOtps = mergeOtps(...found.map((item) => item.otps ?? []));
-    if (wantedKey && newOtps.length === 1) next[wantedKey] = newOtps[0].secret;
-    editDraft({ values: next, profile });
-    if (!otps.length && !findMistake(live.draft.values, Boolean(profile || state.profileName))) await save();
+    editDraft({ values: { ...placed.values, ...values }, profile });
+    if (!items.length && !findMistake(live.draft.values, Boolean(profile || state.profileName))) await save();
   };
 
-  const openImport = () => set({ message: null, imported: null, isImportOpen: true, isOtpWanted: false });
-  /** The same popup, pointing at the 2FA part. */
-  const openOtpImport = () => { openImport(); set({ isOtpWanted: true }); };
+  /** The 2FA key of one setting, from a picture, an exported file or a .env. Changes nothing else. */
+  const takeKey = (files, key) => {
+    const found = readAll(files);
+    const items = otpsIn(found);
+    const written = valuesIn(found)[key];
+    if (!items.length && !written) {
+      const reason = found.find((item) => item.problem)?.problem;
+      setMessage({ tone: 'bad', text: `Không lấy được khóa 2FA từ ${found.map(({ name }) => name).join(', ')}${reason ? `: ${reason}` : ''}.` });
+      return;
+    }
+    const placed = placeOtps({ values: live.draft.values, lists: state.imported?.otps, items, wanted: key });
+    if (!items.length) Object.assign(placed, { values: { ...placed.values, [key]: written }, lists: { ...placed.lists, [key]: [] } });
+    setImported({ files: [], ...state.imported, otps: placed.lists });
+    editDraft({ values: placed.values });
+    // More than one: the popup lets the user choose.
+    if (placed.lists[key].length) set({ message: null, isImportOpen: true });
+    else setMessage({ tone: 'ok', text: `Đã lấy khóa 2FA của ${groupOf(key)}. Nhớ bấm Lưu.` });
+  };
+
+  const openImport = () => set({ message: null, imported: null, isImportOpen: true });
   // Also forgets the keys of other accounts that came along.
   const closeImport = () => set({ isImportOpen: false, imported: null, template: null });
 
@@ -581,32 +600,32 @@ function createClv() {
     try {
       set({ template: await native.saveTemplate(), message: null });
     } catch {
-      setMessage({ tone: 'bad', text: 'Không lưu được file mẫu vào Download. Gõ tay ở phần dưới.' });
+      setMessage({ tone: 'bad', text: 'Không lưu được file mẫu vào Download. Gõ tay ở tab Blueprint và VPN.' });
     }
   };
   const openTemplate = (isSent) => native.openTemplate(state.template, isSent).catch(() => {
     setMessage({ tone: 'bad', text: 'Không mở được. Vào app Tệp, thư mục Download, tìm clt-daily-mau.' });
   });
 
-  const pickFiles = async () => {
+  /** `key` is the setting that the files are for: only a 2FA key is taken from them then. */
+  const pickFiles = async (key) => {
     try {
       const files = await native.pickFiles();
-      if (files.length) await takeFiles(files);
+      if (files.length) await (key ? takeKey(files, key) : takeFiles(files));
     } catch {
       setMessage({ tone: 'bad', text: 'Không đọc được file. Thử chép file vào Download rồi chọn lại.' });
-      setImportOpen(true);
+      if (!key) setImportOpen(true);
     }
   };
 
-  /** `key` is the setting that the code is for, when the user said so. */
+  /** `key` is the setting that the code is for. */
   const scanQr = async (key) => {
     live.backFrom = Infinity;
     try {
       const text = await native.scanQr();
-      if (text) await takeFiles([{ name: 'mã vừa quét', text }], key);
+      if (text) takeKey([{ name: 'mã vừa quét', text }], key);
     } catch (error) {
       setMessage({ tone: 'bad', text: error?.code === 'NO_PERMISSION' ? 'Chưa cho phép dùng camera. Vào Cài đặt của máy > Ứng dụng > clt-daily > Quyền > Camera để bật.' : 'Không mở được camera. Chụp mã lại rồi chọn ảnh.' });
-      setImportOpen(true);
     } finally {
       live.backFrom = Date.now() + BACK_MS;
     }
@@ -758,7 +777,7 @@ function createClv() {
     /** Whether a back gesture is for this app, and not for the scanner that was just closed. */
     canGoBack: () => Date.now() >= live.backFrom,
     actions: {
-      refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, linkVpn, stopVpn, end, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
+      refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, linkVpn, stopVpn, end, openImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
       installVpnApp: native.installVpnApp,
       setField: (key, value) => editDraft({ values: { ...live.draft.values, [key]: key.endsWith('TOTP_SECRET') ? secretOf(value) : value } }),
       setLook: (look) => change({ look: { ...live.data.look, ...look } }),

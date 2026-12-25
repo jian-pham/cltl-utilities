@@ -1,10 +1,9 @@
-// The popup that asks for what is still missing: files first, then only the fields that they did not fill.
-import { useRef, useState } from 'react';
+// The popup that asks for what is still missing: by file or QR code. Typing is done on the pages of the account tab.
+import { useEffect, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Field } from './Field';
 import { Nudge, Sheet } from './motion';
-import { FIELDS } from './settings.mjs';
+import { FIELDS, groupOf } from './settings.mjs';
 import { Button, Card, Choice, Notice, Pill, Text, useTheme } from './ui';
 
 function FileSlot({ title, detail, pill, isMissing, disabled, onPress, label = 'Chọn file', children }) {
@@ -25,44 +24,47 @@ function FileSlot({ title, detail, pill, isMissing, disabled, onPress, label = '
 const OTP_HELP = [
   'Google Authenticator: menu > Chuyển tài khoản > Xuất, ra mã QR. Mã ở máy khác thì quét luôn. Mã ở chính máy này thì lấy máy khác chụp lại, rồi quét màn hình máy đó.',
   'Aegis, 2FAS: Cài đặt > Xuất, chọn loại không đặt mật khẩu.',
-  'App có link otpauth:// thì dán thẳng vào ô Khóa 2FA ở dưới.',
+  'App có link otpauth:// thì dán thẳng vào ô Khóa 2FA trong tab Blueprint hoặc VPN.',
   'Microsoft Authenticator, Authy không cho xuất. Phải cài lại 2FA để có mã QR mới, rồi quét mã đó.',
   'Ảnh QR và file xuất mở được mọi tài khoản trong đó: nhập xong thì xóa.',
 ];
-function OtpHelp({ isWanted }) {
+function OtpHelp() {
   const theme = useTheme();
-  const [isOpen, setOpen] = useState(isWanted);
+  const [isOpen, setOpen] = useState(false);
   return (
     <>
       <Pressable accessibilityRole="button" onPress={() => setOpen(!isOpen)} style={{ minHeight: 40, justifyContent: 'center' }}>
-        <Text bold size={14} color={theme.action}>{isOpen ? 'Ẩn cách lấy' : 'Cách lấy từ từng app'}</Text>
+        <Text bold size={14} color={theme.action}>{isOpen ? 'Ẩn cách lấy khóa 2FA' : 'Cách lấy khóa 2FA từ từng app'}</Text>
       </Pressable>
       {isOpen && OTP_HELP.map((line) => <Text key={line} size={13}>• {line}</Text>)}
     </>
   );
 }
 
-/** Which of the imported 2FA keys is for what. */
-function OtpPicker({ clv, otps }) {
-  return FIELDS.filter(({ key }) => key.endsWith('TOTP_SECRET') && clv.checklist.some((item) => item.key === key)).map(({ key, group }) => (
-    <View key={key} accessibilityRole="radiogroup" style={{ gap: 8 }}>
-      <Text bold>Mã 2FA nào của {group}?</Text>
-      {otps.map(({ secret, title }) => (
-        <Choice key={secret} isPicked={clv.draft.values[key] === secret} onPress={() => clv.setField(key, secret)}>{title}</Choice>
-      ))}
-    </View>
-  ));
-}
-
-/** Keeps showing a field that was missing at first, so that it does not vanish at the first letter typed. */
-function MissingFields({ clv }) {
-  const [asked] = useState(() => new Set(clv.checklist.filter(({ state }) => state !== 'ok').map(({ key }) => key)));
-  const fields = FIELDS.filter(({ key }) => asked.has(key) && clv.checklist.some((item) => item.key === key));
-  if (!fields.length) return null;
+/** The 2FA key of one account. Its buttons change this key only, and the last one used wins. */
+function OtpSlot({ clv, field }) {
+  const theme = useTheme();
+  const item = clv.checklist.find(({ key }) => key === field);
+  if (!item) return null;
+  const otps = clv.imported?.otps[field] ?? [];
   return (
-    <View>
-      <Text bold size={17} style={{ marginBottom: 10 }}>Điền nốt</Text>
-      {fields.map((field) => <Field key={field.key} clv={clv} field={field} isFullName />)}
+    <View style={{ gap: 10, paddingTop: 12, borderTopWidth: 1, borderColor: theme.line }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Text bold>Khóa 2FA của {groupOf(field)}</Text>
+        <Pill tone={item.state === 'ok' ? 'ok' : 'bad'}>{item.state === 'ok' ? '✓ Đã có' : item.state === 'wrong' ? '✕ Không đúng' : '✕ Chưa có'}</Pill>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Button size={14} disabled={clv.isLocked} onPress={() => clv.scanQr(field)} style={{ minHeight: 46, flex: 1 }}>Quét mã QR</Button>
+        <Button size={14} disabled={clv.isLocked} onPress={() => clv.pickFiles(field)} style={{ minHeight: 46, flex: 1 }}>Chọn ảnh, file</Button>
+      </View>
+      {otps.length > 0 && (
+        <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
+          <Text size={13}>Mã nào của {groupOf(field)}?</Text>
+          {otps.map(({ secret, title }) => (
+            <Choice key={secret} isPicked={clv.draft.values[field] === secret} onPress={() => clv.setField(field, secret)}>{title}</Choice>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -77,7 +79,7 @@ export function ImportSheet({ clv, onDone }) {
   const isSaved = isReady && !isDirty;
   const profile = draft.profile?.name ?? profileName;
   const env = imported?.files.find((file) => file.kind === 'env');
-  const otps = imported?.otps ?? [];
+  useEffect(() => { if (message?.tone === 'bad') list.current?.scrollTo({ y: 0, animated: true }); }, [message]);
   const strangers = imported?.files.filter((file) => !file.kind) ?? [];
   return (
     <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="none" onRequestClose={() => closing.current?.()}>
@@ -88,7 +90,7 @@ export function ImportSheet({ clv, onDone }) {
           <View style={{ flexDirection: 'row', alignItems: 'center', padding: 16, paddingBottom: 12, gap: 10, backgroundColor: theme.tones.running[0] }}>
             <View style={{ flex: 1 }}>
               <Text accessibilityRole="header" bold size={20}>{isSaved ? 'Đã đủ thông tin' : left ? 'Nhập tài khoản và VPN' : 'Đã đủ, bấm Lưu'}</Text>
-              <Text muted size={13}>{isSaved ? 'App dùng được rồi.' : left ? `Còn thiếu ${left} mục. Điền đủ mới xem giờ và chấm công được: chọn file để app tự điền, hoặc gõ tay.` : 'Lưu xong là dùng được.'}</Text>
+              <Text muted size={13}>{isSaved ? 'App dùng được rồi.' : left ? `Còn thiếu ${left} mục. Điền đủ mới xem giờ và chấm công được: chọn file để app tự điền, hoặc đóng lại rồi gõ tay.` : 'Lưu xong là dùng được.'}</Text>
             </View>
             <Button onPress={() => close()} style={{ minHeight: 44 }}>Đóng</Button>
           </View>
@@ -102,13 +104,13 @@ export function ImportSheet({ clv, onDone }) {
                 <Button onPress={() => clv.setup.find(({ key }) => key === 'vpnApp').open()} style={{ minHeight: 46 }}>Mở CH Play để cài</Button>
               </Card>
             )}
-            <Nudge isOn={!profile && !clv.isOtpWanted}><FileSlot
-              title="1. File VPN (.ovpn)" isMissing={!profile} disabled={isLocked} onPress={clv.pickFiles}
+            <Nudge isOn={!profile}><FileSlot
+              title="1. VPN: file .ovpn" isMissing={!profile} disabled={isLocked} onPress={() => clv.pickFiles()}
               detail="Bắt buộc. File công ty cấp để kết nối VPN." pill={profile ? ['ok', `✓ ${profile}`] : ['bad', '✕ Chưa có']}
-            /></Nudge>
+            ><OtpSlot clv={clv} field="VPN_TOTP_SECRET" /></FileSlot></Nudge>
             <FileSlot
-              title="2. File thông tin (.env)" disabled={isLocked} onPress={clv.pickFiles}
-              detail="Có thì app tự điền user, mật khẩu và khóa 2FA. Chưa có thì tải file mẫu về điền." pill={env ? ['ok', `✓ Có ${env.count}/${FIELDS.length} mục`] : ['idle', 'Không bắt buộc']}
+              title="2. Blueprint: file .env" disabled={isLocked} onPress={() => clv.pickFiles()}
+              detail="Có thì app tự điền user, mật khẩu và khóa 2FA, cả của VPN. Chưa có thì tải file mẫu về điền." pill={env ? ['ok', `✓ Có ${env.count}/${FIELDS.length} mục`] : ['idle', 'Không bắt buộc']}
             >
               {clv.template ? (
                 <>
@@ -119,21 +121,15 @@ export function ImportSheet({ clv, onDone }) {
                   </View>
                 </>
               ) : <Button onPress={clv.saveTemplate} style={{ minHeight: 46 }}>Tải file mẫu</Button>}
+              <OtpSlot clv={clv} field="BLUEPRINT_TOTP_SECRET" />
             </FileSlot>
-            <View onLayout={({ nativeEvent }) => { if (clv.isOtpWanted && !otps.length) list.current?.scrollTo({ y: nativeEvent.layout.y - 12, animated: true }); }}><Nudge isOn={clv.isOtpWanted}><FileSlot
-              title="3. Khóa 2FA từ app khác" disabled={isLocked} onPress={clv.pickFiles} label="Chọn ảnh QR hoặc file"
-              detail="Đang dùng Google Authenticator, Aegis, 2FAS…? Quét mã QR, hoặc chọn ảnh, file xuất ra, khỏi gõ khóa." pill={otps.length ? ['ok', `✓ Có ${otps.length} mã`] : ['idle', 'Không bắt buộc']}
-            >
-              <Button disabled={isLocked} onPress={() => clv.scanQr()} style={{ minHeight: 46 }}>Quét mã QR bằng camera</Button>
-              <OtpHelp isWanted={clv.isOtpWanted} />
-              {otps.length > 0 && <OtpPicker clv={clv} otps={otps} />}
-            </FileSlot></Nudge></View>
+            <OtpHelp />
             <Text muted size={13}>Chọn nhiều file một lần cũng được. Không thấy file? Mở file trong Zalo, Drive hay app Tệp rồi chọn mở bằng clt-daily.</Text>
-            <MissingFields key={imported?.at ?? 0} clv={clv} />
           </ScrollView>
           <View style={{ padding: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, borderTopWidth: 1, borderColor: theme.line, backgroundColor: theme.card }}>
             {isSaved ? <Button primary onPress={() => close(onDone)}>Xong, kết nối</Button>
-              : <Button primary disabled={isLocked || left > 0} onPress={clv.save}>{left ? `Còn thiếu ${left} mục` : 'Lưu'}</Button>}
+              : left ? <Button onPress={() => close()}>{`Gõ tay ${left} mục còn thiếu`}</Button>
+                : <Button primary disabled={isLocked} onPress={clv.save}>Lưu</Button>}
           </View>
         </View>
       </KeyboardAvoidingView>
