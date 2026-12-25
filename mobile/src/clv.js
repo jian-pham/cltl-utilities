@@ -24,6 +24,8 @@ const RETRY_MS = 180_000;
 const AUTO_TRIES = 4;
 // Quitting does not wait longer than this for the VPN.
 const QUIT_MS = 15_000;
+// A back gesture right after another screen closed was meant for that screen.
+const BACK_MS = 1_000;
 // Planning waits until the user is done moving a time.
 const PLAN_MS = 500;
 // The reminder for when the app could not punch by itself, not even with the retries.
@@ -51,7 +53,7 @@ function createClv() {
   };
   const listeners = new Set();
   // For work that is already running.
-  const live = { values: state.values, data: state.data, draft: state.draft, isReady: false, isVpnOn: false, isQuitting: false, triedAt: 0, job: null, quiet: null, hadVpnApp: null };
+  const live = { values: state.values, data: state.data, draft: state.draft, isReady: false, isVpnOn: false, isQuitting: false, backFrom: 0, triedAt: 0, job: null, quiet: null, hadVpnApp: null };
   let shownStatus = null;
 
   function set(update) {
@@ -436,6 +438,7 @@ function createClv() {
 
   /** The app came to the front. With automatic punching on, this is the moment it punches: the user is here. */
   const onOpened = async () => {
+    if (live.backFrom === Infinity) live.backFrom = Date.now() + BACK_MS;
     if (live.isQuitting) return;
     set({ now: localNow(), isEnded: false });
     // Bring back a status that was hidden or killed.
@@ -597,12 +600,15 @@ function createClv() {
 
   /** `key` is the setting that the code is for, when the user said so. */
   const scanQr = async (key) => {
+    live.backFrom = Infinity;
     try {
       const text = await native.scanQr();
       if (text) await takeFiles([{ name: 'mã vừa quét', text }], key);
     } catch (error) {
       setMessage({ tone: 'bad', text: error?.code === 'NO_PERMISSION' ? 'Chưa cho phép dùng camera. Vào Cài đặt của máy > Ứng dụng > clt-daily > Quyền > Camera để bật.' : 'Không mở được camera. Chụp mã lại rồi chọn ảnh.' });
       setImportOpen(true);
+    } finally {
+      live.backFrom = Date.now() + BACK_MS;
     }
   };
 
@@ -749,6 +755,8 @@ function createClv() {
     subscribe: (listener) => { listeners.add(listener); return () => listeners.delete(listener); },
     getState: () => state,
     start, act, change, setMessage, setNow,
+    /** Whether a back gesture is for this app, and not for the scanner that was just closed. */
+    canGoBack: () => Date.now() >= live.backFrom,
     actions: {
       refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, linkVpn, stopVpn, end, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
       installVpnApp: native.installVpnApp,

@@ -12,6 +12,7 @@ import { SettingsScreen } from './SettingsScreen';
 import { SetupScreen } from './SetupScreen';
 import { TodayScreen } from './TodayScreen';
 import { Button, Notice, Text, ThemeProvider, useTheme } from './ui';
+import { clv as store } from './clv';
 import { useClv } from './useClv';
 
 // The logo stays until the saved data is there, so the app never opens on an empty page.
@@ -100,6 +101,7 @@ function Main({ clv }) {
   isWarned.current = Boolean(hint);
   useEffect(() => {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!store.canGoBack()) return true;
       if (tab !== home) setPicked(home);
       else if (isWarned.current) {
         setHint(null);

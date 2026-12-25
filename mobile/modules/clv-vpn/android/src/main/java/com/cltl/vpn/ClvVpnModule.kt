@@ -226,11 +226,16 @@ class ClvVpnModule : Module() {
 
     OnActivityResult { _, payload ->
       if (payload.requestCode == SCAN) {
-        val text = ScanIntentResult.parseActivityResult(payload.resultCode, payload.data).contents
-        val isAllowed = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (text == null && !isAllowed) scanning?.reject(CodedException("NO_PERMISSION", "The camera is not allowed", null))
-        else scanning?.resolve(text)
+        val promise = scanning
         scanning = null
+        try {
+          val text = ScanIntentResult.parseActivityResult(payload.resultCode, payload.data).contents
+          val isAllowed = context.checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+          if (text == null && !isAllowed) promise?.reject(CodedException("NO_PERMISSION", "The camera is not allowed", null))
+          else promise?.resolve(text)
+        } catch (error: Exception) {
+          promise?.reject(CodedException("NO_CAMERA", error.message ?: "Cannot read the scanned code", error))
+        }
       } else if (payload.requestCode == PICK) {
         val promise = picking
         picking = null
