@@ -9,7 +9,7 @@ import com.facebook.react.jstasks.HeadlessJsTaskConfig
 
 private const val TIMEOUT_MS = 240_000L
 
-/** Runs an action in JavaScript, without opening the app: "refresh", "punch/in", "punch/out" or "skip" from the notification, "auto" from PunchAlarm. */
+/** Runs an action in JavaScript, without opening the app: "refresh", "punch/in", "punch/out", "skip" or "quit" from the notification, "auto" from PunchAlarm. */
 class ActionService : HeadlessJsTaskService() {
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
     super.onStartCommand(intent, flags, startId)

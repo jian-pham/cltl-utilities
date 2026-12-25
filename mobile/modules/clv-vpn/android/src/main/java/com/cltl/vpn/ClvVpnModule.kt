@@ -2,6 +2,7 @@ package com.cltl.vpn
 
 import android.Manifest
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AppOpsManager
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
@@ -18,7 +19,9 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.PowerManager
 import android.os.Process
 import android.provider.MediaStore
@@ -126,6 +129,14 @@ class ClvVpnModule : Module() {
 
     /** Close the screen and take it off the list of recent apps. */
     AsyncFunction("closeApp") { appContext.currentActivity?.let { activity -> activity.runOnUiThread { activity.finishAndRemoveTask() } } }
+
+    /** End everything: the status, the screens and the process. The planned punches stay with Android. */
+    AsyncFunction("quitApp") {
+      StatusService.hide(context)
+      (context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).appTasks.forEach { it.finishAndRemoveTask() }
+      // Leaves the screens a moment to close.
+      Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, 500)
+    }
 
     /** Scan a QR code with the camera. Returns its text, or null when the user went back. */
     AsyncFunction("scanQr") { prompt: String, promise: Promise ->

@@ -22,6 +22,8 @@ const REACH_WITHOUT_VPN_MS = 2_500;
 // After a failed automatic punch.
 const RETRY_MS = 180_000;
 const AUTO_TRIES = 4;
+// Quitting does not wait longer than this for the VPN.
+const QUIT_MS = 15_000;
 // The reminder for when the app could not punch by itself, not even with the retries.
 const LATE_MS = 15 * 60_000;
 const IDLE_STAGES = { vpn: 'idle', login: 'idle', read: 'idle' };
@@ -47,7 +49,7 @@ function createClv() {
   };
   const listeners = new Set();
   // For work that is already running.
-  const live = { values: state.values, data: state.data, draft: state.draft, isReady: false, isVpnOn: false, triedAt: 0, job: null, quiet: null, hadVpnApp: null };
+  const live = { values: state.values, data: state.data, draft: state.draft, isReady: false, isVpnOn: false, isQuitting: false, triedAt: 0, job: null, quiet: null, hadVpnApp: null };
   let shownStatus = null;
 
   function set(update) {
@@ -73,7 +75,8 @@ function createClv() {
 
   /** Keep the notification bar up to date. */
   function syncStatus() {
-    if (!state.isLoaded) return;
+    // The user just swiped the status away: do not show it again.
+    if (!state.isLoaded || live.isQuitting) return;
     const { data, busy, message, now } = state;
     const isAuto = Boolean(data.isAutoOn) && !data.isBlocked;
     const isOn = live.isReady && isStatusOn(data) && !state.isEnded;
@@ -406,6 +409,8 @@ function createClv() {
       await read(job.signal);
       outcome = await punchIfDue(job);
     }, { canStop: true });
+    // No new try, no message: the user wants the app gone.
+    if (live.isQuitting) return;
     const { date, time } = localNow();
     const tries = live.data.autoTries?.date === date && live.data.autoTries.direction === windowAt(time) ? live.data.autoTries.count + 1 : 1;
     // Never after a punch was sent without an answer: it may have been recorded.
@@ -429,6 +434,7 @@ function createClv() {
 
   /** The app came to the front. With automatic punching on, this is the moment it punches: the user is here. */
   const onOpened = async () => {
+    if (live.isQuitting) return;
     set({ now: localNow(), isEnded: false });
     // Bring back a status that was hidden or killed.
     shownStatus = null;
@@ -649,6 +655,26 @@ function createClv() {
     await native.hideStatus();
     await native.closeApp();
   });
+  /** The status was swiped away: VPN off and the whole app gone, also when the VPN does not go off. Planned punches stay. */
+  const quit = async () => {
+    if (live.isQuitting) return;
+    live.isQuitting = true;
+    const controller = new AbortController();
+    try {
+      await load();
+      // A punch that is being sent still finishes.
+      while (!await stop()) await live.job?.done;
+      live.quiet?.controller.abort();
+      await live.quiet?.done;
+      const timer = setTimeout(() => controller.abort(), QUIT_MS);
+      const isOff = !await checkVpn() || await disconnect(controller.signal).catch(() => false);
+      clearTimeout(timer);
+      log(isOff ? 'ok' : 'bad', isOff ? 'Đã tắt app từ thanh thông báo' : 'Đã tắt app từ thanh thông báo, VPN vẫn bật');
+      if (!isOff) await native.notify('VPN vẫn bật', 'App đã tắt nhưng không tắt được VPN. Mở app VPN để tắt tay.').catch(() => {});
+    } finally {
+      await native.quitApp();
+    }
+  };
   const openProfile = () => run('Đang mở file VPN', async () => {
     try { await native.openProfile(); } catch (error) { throw asMessage(error); }
   });
@@ -670,9 +696,11 @@ function createClv() {
   };
 
   let isActing = false;
-  /** A button in the notification bar: 'refresh', 'skip', 'punch/in' or 'punch/out'; or 'auto', the planned time. Resolves when all is done. */
+  /** From the notification bar: 'refresh', 'skip', 'punch/in' or 'punch/out' for its buttons, 'quit' when it is swiped away; or 'auto', the planned time. Resolves when all is done. */
   const act = async (action, isLocked) => {
-    if (isActing) return;
+    // Also in the middle of another action.
+    if (action === 'quit') { await quit(); return; }
+    if (isActing || live.isQuitting) return;
     isActing = true;
     try {
       await load();

@@ -61,6 +61,7 @@ export const startVpn = async () => 'connected';
 export const stopVpn = async () => {};
 export const showStatus = async () => {};
 export const closeApp = async () => {};
+export const quitApp = async () => {};
 export const hideStatus = async () => {};
 export const autoStart = () => 'blocked';
 export const openAutoStart = async () => {};

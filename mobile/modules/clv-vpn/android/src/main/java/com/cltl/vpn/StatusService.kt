@@ -25,7 +25,7 @@ private const val TICK_MS = 30_000L
 /**
  * The line in the notification bar that says that the app is running, and today's punches. It only shows: it never
  * logs in and never punches. A tap opens the app.
- * Its buttons run in ActionService, without opening the app.
+ * Its buttons run in ActionService, without opening the app. Swiping it away turns the VPN off and quits the app.
  * It gets its states ahead of time, as [{ at, text, detail, color, punch, isAuto, isBusy, until, canSkip }], so it stays right while the app sleeps.
  */
 class StatusService : Service() {
@@ -97,7 +97,9 @@ class StatusService : Service() {
     }
     val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL) else @Suppress("DEPRECATION") Notification.Builder(this)
     builder.setSmallIcon(if (isAuto || isBusy) R.drawable.clv_live else R.drawable.clv_status).setColor(color).setContentTitle(if (isAuto) "Tự chấm đang bật" else "clt-daily đang chạy").setContentText(detail)
-      .setContentIntent(openApp()).setOngoing(true).setOnlyAlertOnce(true).setShowWhen(until > 0)
+      .setContentIntent(openApp()).setDeleteIntent(runAction("quit"))
+      // Android 14 and later let the user swipe an ongoing one away, Android 13 only one that is not. Before that it always stays.
+      .setOngoing(Build.VERSION.SDK_INT >= 34).setOnlyAlertOnce(true).setShowWhen(until > 0)
     // Android itself counts down to the next punch, so the app can sleep.
     if (until > 0) builder.setWhen(until).setUsesChronometer(true).setChronometerCountDown(true)
     if (isBusy) builder.setProgress(0, 0, true)
@@ -145,7 +147,8 @@ class StatusService : Service() {
     }
 
     fun hide(context: Context) {
-      store(context).edit().putBoolean(IS_ON, false).apply()
+      // At once: the app may be about to quit.
+      store(context).edit().putBoolean(IS_ON, false).commit()
       context.stopService(Intent(context, StatusService::class.java))
     }
   }

@@ -198,6 +198,11 @@ export async function askNotifications() {
 export const isBatteryFree = () => Boolean(Vpn?.isBatteryFree());
 export const askBattery = () => Vpn.askBattery();
 export const closeApp = async () => { await Vpn?.closeApp(); };
+/** Ends the whole process, once everything is saved. */
+export async function quitApp() {
+  await saving.catch(() => {});
+  await Vpn?.quitApp();
+}
 export const hideStatus = async () => { await Vpn?.hideStatus(); };
 
 // ---- OpenVPN Connect: the user pastes the password ----
