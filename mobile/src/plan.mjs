@@ -5,8 +5,22 @@ import { companyHolidays, mergeHolidays } from '../../lib/holiday-rules.mjs';
 import { localNow } from './blueprint.mjs';
 import manual from '../../holidays.json';
 
-export const REMIND_IN = '08:12';
-export const REMIND_OUT = '17:33';
+/** When the app punches by itself, unless the user picked other times. */
+export const TIMES = { in: '08:12', out: '17:33' };
+const WINDOWS = { in: [IN_FROM, IN_UNTIL], out: [OUT_FROM, OUT_UNTIL] };
+const isAllowed = (direction, time) => /^\d\d:\d\d$/.test(time ?? '') && time >= WINDOWS[direction][0] && time <= WINDOWS[direction][1];
+/** The times in use: the user's, where they are within the punch hours. */
+export const punchTimes = ({ autoTimes } = {}) => Object.fromEntries(Object.entries(TIMES).map(([direction, time]) => (
+  [direction, isAllowed(direction, autoTimes?.[direction]) ? autoTimes[direction] : time])));
+/** `time` moved by some minutes, kept within the punch hours. */
+export function movedTime(direction, time, by) {
+  const total = Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) + by;
+  const moved = total < 0 ? '00:00' : `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+  const [from, until] = WINDOWS[direction];
+  return moved < from ? from : moved > until ? until : moved;
+}
+/** The desktop tool checks every 5 minutes, at IN_TARGET and at OUT_FROM. A minute before is too close: connecting takes a while. */
+export const isDesktopTime = (time) => Number(time.slice(3)) % 5 === 0 || Number(time.slice(3)) % 5 === 4 || time === OUT_FROM;
 const REMIND_DAYS = 14;
 const DAY = 86_400_000;
 
@@ -47,7 +61,7 @@ export function todayPlan({ attendance, holidays, isOn, date, time }) {
 }
 
 /** Reminders for the coming days off the list of holidays and leave: [{ at, date, direction }]. */
-export function reminders({ attendance, holidays, now = Date.now() }) {
+export function reminders({ attendance, holidays, times = TIMES, now = Date.now() }) {
   const today = new Date(now + 7 * 3_600_000).toISOString().slice(0, 10);
   const leaves = [attendance, ...Object.values(attendance?.months ?? {})].flatMap((month) => month?.leaves ?? []);
   const current = attendance?.days.find((day) => isoDate(day.wrkDt) === today);
@@ -58,7 +72,7 @@ export function reminders({ attendance, holidays, now = Date.now() }) {
     if (date.getUTCDay() % 6 === 0 || holidays[iso]) continue;
     const timeOff = leaves.filter((leave) => leave.lveDt && isoDate(leave.lveDt) === iso && !isCorrection(leave));
     if (timeOff.length > 1 || (timeOff.length && !halfDay(timeOff[0]))) continue;
-    for (const [direction, time] of [['in', REMIND_IN], ['out', REMIND_OUT]]) {
+    for (const [direction, time] of Object.entries(times)) {
       const at = Date.parse(`${iso}T${time}:00+07:00`);
       const isDone = offset === 0 && (direction === 'in' ? current?.atndTms : current?.lveTms && !violations(current, attendance.leaves).earlyOut);
       if (at > now && !isDone) list.push({ at, date: iso, direction });
@@ -68,17 +82,17 @@ export function reminders({ attendance, holidays, now = Date.now() }) {
 }
 
 /** The next step in words. */
-export function nextStep({ plan, isOn, coming, date, time }) {
+export function nextStep({ plan, isOn, coming, date, time, times = TIMES }) {
   const first = coming[0];
   const isOpen = ([tone]) => ['running', 'warn'].includes(tone);
   if (!plan.off && plan.punchIn[0] !== 'ok' && windowAt(time) === 'in' && isOpen(plan.punchIn) && !/^\d/.test(plan.punchIn[1])) {
-    return !isOn ? 'Bấm Chấm vào' : time < REMIND_IN ? `Tự chấm vào lúc ${REMIND_IN}` : 'Mở lại app để chấm vào ngay';
+    return !isOn ? 'Bấm Chấm vào' : time < times.in ? `Tự chấm vào lúc ${times.in}` : 'Mở lại app để chấm vào ngay';
   }
-  if (!plan.off && windowAt(time) === 'out' && isOpen(plan.punchOut)) return !isOn ? 'Bấm Chấm ra' : time < REMIND_OUT ? `Tự chấm ra lúc ${REMIND_OUT}` : 'Mở lại app để chấm ra ngay';
+  if (!plan.off && windowAt(time) === 'out' && isOpen(plan.punchOut)) return !isOn ? 'Bấm Chấm ra' : time < times.out ? `Tự chấm ra lúc ${times.out}` : 'Mở lại app để chấm ra ngay';
   if (!first) return 'Không có';
   const day = first.date === date ? 'hôm nay' : `${WEEKDAYS[new Date(first.date).getUTCDay()]}, ${first.date.slice(8)}/${first.date.slice(5, 7)}`;
   const label = first.direction === 'in' ? 'chấm vào' : 'chấm ra';
-  return isOn ? `Tự ${label} lúc ${first.direction === 'in' ? REMIND_IN : REMIND_OUT} ${day}` : `Tự tay ${label} ${day}`;
+  return isOn ? `Tự ${label} lúc ${times[first.direction]} ${day}` : `Tự tay ${label} ${day}`;
 }
 
 /**
@@ -112,8 +126,8 @@ const STATUS = { ok: '#0a6b4c', warn: '#a8430a', bad: '#a01c1c', running: '#1f56
  * `until` is the next time to punch, for a countdown while automatic punching is on; 0 is none. The later ones are planned ahead,
  * because the app sleeps in the background. `busy` and `failure` are texts. `attendance` is null when today was not read.
  */
-export function statusStates({ attendance, saved, holidays, isAuto = false, busy, failure, now = Date.now() }) {
-  const coming = reminders({ attendance: attendance ?? saved, holidays, now });
+export function statusStates({ attendance, saved, holidays, times = TIMES, isAuto = false, busy, failure, now = Date.now() }) {
+  const coming = reminders({ attendance: attendance ?? saved, holidays, times, now });
   const next = (from) => coming.find(({ at }) => at > Math.max(from, now) && at - Math.max(from, now) < DAY)?.at ?? 0;
   const state = (at, tone, text, detail, punch = '') => ({
     at, text, detail, color: STATUS[tone], punch, isAuto, isBusy: tone === 'running', until: isAuto && tone !== 'running' ? next(at) : 0,

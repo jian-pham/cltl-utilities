@@ -105,7 +105,25 @@ export function Notice({ tone, children, onPress, busy, action, isFloating }) {
   );
 }
 
+/** The titles of the pages inside a tab: `items` is { key: label }, `counts` is { key: number of problems }. */
+export function Sections({ items, counts = {}, picked, onPick }) {
+  const theme = useTheme();
+  return (
+    <View accessibilityRole="tablist" style={{ flexDirection: 'row', gap: 2, padding: 4, marginBottom: 16, borderRadius: 12, backgroundColor: theme.tones.idle[0] }}>
+      {Object.entries(items).map(([key, label]) => (
+        <Pressable
+          key={key} accessibilityRole="tab" accessibilityState={{ selected: key === picked }} onPress={() => onPick(key)}
+          style={{ flexGrow: 1, flexShrink: 1, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center', borderRadius: 9, backgroundColor: key === picked ? theme.card : 'transparent' }}
+        >
+          <Text bold size={13} numberOfLines={1} color={key === picked ? theme.action : theme.muted}>{label}{counts[key] > 0 && <Text bold size={13} color={theme.tones.bad[1]}> ({counts[key]})</Text>}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 /** One of several choices. */
+
 export function Choice({ isPicked, onPress, children }) {
   const theme = useTheme();
   return (
@@ -149,7 +167,6 @@ export function Look({ clv }) {
   );
   return (
     <>
-      <Title>Giao diện</Title>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
         {Object.entries(MODES).map(([key, name]) => option(key, key === mode, () => clv.setLook({ theme: key }), <Text bold size={14}>{name}</Text>, name))}
       </View>

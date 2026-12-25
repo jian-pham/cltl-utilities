@@ -7,7 +7,7 @@ import { OUTCOMES, windowAt } from '../../lib/punch-rules.mjs';
 import { BlueprintError, createBlueprint, explain, isPermanent, localNow, retryReads } from './blueprint.mjs';
 import * as native from './native';
 import { guessOtps, mergeOtps, secretOf, sortOtps } from './otp-import.mjs';
-import { autoDecision, duePunch, holidaysFrom, reminders, statusStates, usableData } from './plan.mjs';
+import { autoDecision, duePunch, holidaysFrom, punchTimes, reminders, statusStates, usableData } from './plan.mjs';
 import { copyFolder, DEFAULTS, FIELDS, findMistake, recognise } from './settings.mjs';
 import { secondsToWait, STEP, totp } from './totp.mjs';
 
@@ -24,6 +24,8 @@ const RETRY_MS = 180_000;
 const AUTO_TRIES = 4;
 // Quitting does not wait longer than this for the VPN.
 const QUIT_MS = 15_000;
+// Planning waits until the user is done moving a time.
+const PLAN_MS = 500;
 // The reminder for when the app could not punch by itself, not even with the retries.
 const LATE_MS = 15 * 60_000;
 const IDLE_STAGES = { vpn: 'idle', login: 'idle', read: 'idle' };
@@ -80,12 +82,12 @@ function createClv() {
     const { data, busy, message, now } = state;
     const isAuto = Boolean(data.isAutoOn) && !data.isBlocked;
     const isOn = live.isReady && isStatusOn(data) && !state.isEnded;
-    const key = [isOn, isAuto, data.attendance, data.publicHolidays, data.skippedDay, busy, message, now.date];
+    const key = [isOn, isAuto, data.attendance, data.publicHolidays, data.skippedDay, data.autoTimes, busy, message, now.date];
     if (shownStatus && key.every((value, index) => value === shownStatus[index])) return;
     shownStatus = key;
     if (!isOn) { native.hideStatus().catch(() => {}); return; }
     native.showStatus(statusStates({
-      attendance: attendanceToday(state), saved: data.attendance, holidays: daysOff(data),
+      attendance: attendanceToday(state), saved: data.attendance, holidays: daysOff(data), times: punchTimes(data),
       isAuto, busy, failure: message?.tone === 'bad' ? message.text : null,
     })).catch(() => {});
   }
@@ -317,7 +319,7 @@ function createClv() {
 
   /** Plan the automatic punches, each with a reminder that goes away once the punch is there. `retryAt` is one more try. */
   const planPunches = async (retryAt) => {
-    const list = live.data.isAutoOn ? reminders({ attendance: live.data.attendance, holidays: daysOff(live.data) }) : [];
+    const list = live.data.isAutoOn ? reminders({ attendance: live.data.attendance, holidays: daysOff(live.data), times: punchTimes(live.data) }) : [];
     await native.planPunches([...(retryAt ? [retryAt] : []), ...list.map(({ at }) => at)]).catch(() => {});
     await native.planReminders(list.map((item) => ({ ...item, at: item.at + LATE_MS }))).catch(() => {});
   };
@@ -479,6 +481,14 @@ function createClv() {
     log('ok', isOn ? 'Đã bật tự chấm' : 'Đã tắt tự chấm');
     await planPunches();
     if (isOn) await onOpened();
+  };
+
+  let planning = null;
+  /** When to punch by itself: `direction` is 'in' or 'out', `time` is HH:MM. A new time also gets its tries back. */
+  const setTime = (direction, time) => {
+    change({ autoTimes: { ...punchTimes(live.data), [direction]: time }, autoTries: undefined });
+    clearTimeout(planning);
+    planning = setTimeout(planPunches, PLAN_MS);
   };
 
   const setStatus = async (isOn) => {
@@ -752,7 +762,7 @@ function createClv() {
     getState: () => state,
     start, act, change, setMessage, setNow,
     actions: {
-      refresh, punch, stop, setAuto, setSkipped, setManual, setStatus, setCopy, openCopy, openVpn, linkVpn, stopVpn, end, openProfile, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
+      refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, openVpn, linkVpn, stopVpn, end, openProfile, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
       installVpnApp: native.installVpnApp,
       setField: (key, value) => editDraft({ values: { ...live.draft.values, [key]: key.endsWith('TOTP_SECRET') ? secretOf(value) : value } }),
       setLook: (look) => change({ look: { ...live.data.look, ...look } }),

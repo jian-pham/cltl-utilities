@@ -1,6 +1,6 @@
 // Movement: the popup, the tabs, the toast, a nudge towards what is missing, and a sign of life. Nothing moves when the phone is set to reduce motion.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Platform, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, PanResponder, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 
 const useNativeDriver = Platform.OS !== 'web';
 let isStill = false;
@@ -34,7 +34,24 @@ export function Sheet({ onClose, children }) {
   );
 }
 
-/** Swells twice shortly after it appears, to catch the eye. */
+/** Something big to press: sinks under the finger and springs back. */
+export function PressTile({ disabled, onPress, children, ...props }) {
+  const [scale] = useState(() => new Animated.Value(1));
+  const sink = (toValue) => {
+    if (!isStill) Animated.spring(scale, { toValue, speed: 40, bounciness: toValue === 1 ? 12 : 0, useNativeDriver }).start();
+  };
+  return (
+    <Pressable
+      accessibilityRole="button" accessibilityState={{ disabled: Boolean(disabled) }} {...props}
+      disabled={disabled} onPress={onPress} onPressIn={() => sink(0.95)} onPressOut={() => sink(1)}
+    >
+      <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>
+    </Pressable>
+  );
+}
+
+/** Swells twice
+ shortly after it appears, to catch the eye. */
 export function Nudge({ isOn, children }) {
   const [scale] = useState(() => new Animated.Value(1));
   useEffect(() => {
@@ -47,9 +64,36 @@ export function Nudge({ isOn, children }) {
   return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
 }
 
-/** The page of a tab: comes in from the side where its tab is. */
-export function TabPage({ index, children }) {
+// A sideways drag must be clearly sideways, so that scrolling down never changes the tab.
+const SWIPE_START = 12;
+const SWIPE_FAR = 50;
+const SWIPE_FAST = 0.3;
+
+/** The page of a tab: comes in from the side where its tab is. A swipe calls onSwipe(1) for the next tab, onSwipe(-1) for the one before. */
+export function TabPage({ index, count, onSwipe, children }) {
   const [progress] = useState(() => new Animated.Value(1));
+  const [drag] = useState(() => new Animated.Value(0));
+  const latest = useRef(null);
+  latest.current = { index, count, onSwipe };
+  const [pan] = useState(() => {
+    const has = (by) => latest.current.index + by >= 0 && latest.current.index + by < latest.current.count;
+    const settle = () => move(drag, 0, 180).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, { dx, dy, numberActiveTouches }) => numberActiveTouches === 1 && Math.abs(dx) > SWIPE_START && Math.abs(dx) > Math.abs(dy) * 2,
+      onPanResponderTerminationRequest: () => false,
+      // Only one page exists at a time, so it follows the finger part of the way, and hardly where there is no tab.
+      onPanResponderMove: (_, { dx }) => { if (!isStill) drag.setValue(dx * (has(dx < 0 ? 1 : -1) ? 0.4 : 0.1)); },
+      onPanResponderRelease: (_, { dx, vx }) => {
+        const by = dx < 0 ? 1 : -1;
+        // Flicked back at the end: the user changed their mind.
+        const isBack = Math.abs(vx) > SWIPE_FAST && Math.sign(vx) !== Math.sign(dx);
+        const isFar = Math.abs(dx) > SWIPE_FAR || Math.abs(vx) > SWIPE_FAST;
+        settle();
+        if (isFar && !isBack && has(by)) latest.current.onSwipe(by);
+      },
+      onPanResponderTerminate: settle,
+    });
+  });
   const last = useRef(index);
   const side = useRef(1);
   if (last.current !== index) {
@@ -57,12 +101,15 @@ export function TabPage({ index, children }) {
     last.current = index;
     // Before the first frame of the new page, so that it never flashes in place.
     progress.setValue(isStill ? 1 : 0);
+    drag.setValue(0);
   }
   useEffect(() => { move(progress, 1, 240).start(); }, [index, progress]);
   return (
-    <Animated.View style={{ flex: 1, opacity: progress, transform: [{ translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [36 * side.current, 0] }) }] }}>
-      {children}
-    </Animated.View>
+    <View {...pan.panHandlers} style={{ flex: 1, overflow: 'hidden' }}>
+      <Animated.View style={{ flex: 1, opacity: progress, transform: [{ translateX: drag }, { translateX: progress.interpolate({ inputRange: [0, 1], outputRange: [36 * side.current, 0] }) }] }}>
+        {children}
+      </Animated.View>
+    </View>
   );
 }
 

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { attendanceToday, clv, isStatusOn } from './clv';
 import * as native from './native';
-import { holidaysFrom, setupItems } from './plan.mjs';
+import { holidaysFrom, punchTimes, setupItems } from './plan.mjs';
 import { checkAll, findMistake } from './settings.mjs';
 
 const OPENERS = {
@@ -37,7 +37,7 @@ export function useClv() {
     ...state, ...clv.actions, isReady, holidays, setup, canStartVpn, attendance: attendanceToday(state),
     isDirty: Boolean(draft.profile) || Object.keys({ ...draft.values, ...values }).some((key) => (draft.values[key] ?? '') !== (values[key] ?? '')),
     checklist: checkAll(draft.values, Boolean(draft.profile || profileName)),
-    isAutoOn: Boolean(data.isAutoOn), isBlocked: Boolean(data.isBlocked), isManual: Boolean(data.isManual), isStatusOn: isOn,
+    times: punchTimes(data), isAutoOn: Boolean(data.isAutoOn), isBlocked: Boolean(data.isBlocked), isManual: Boolean(data.isManual), isStatusOn: isOn,
     isSetupShown: Boolean(data.isSetupShown), look: data.look ?? {}, isCopyOn: !data.isCopyOff, copyPath: data.copyPath,
     lastCheck: data.lastCheck?.date === now.date ? data.lastCheck : null,
     isSkipped: data.skippedDay === now.date, autoHolidays: data.skippedDay ? { ...holidays, [data.skippedDay]: 'Bỏ qua' } : holidays,

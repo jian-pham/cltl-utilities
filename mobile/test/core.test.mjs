@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { parseEnv as nodeParseEnv } from 'node:util';
 import { secondsToWait as desktopWait, totp as desktopTotp } from '../../lib/totp.mjs';
 import { BlueprintError, createBlueprint, encodeForm, localNow, parseForm, retryReads, siteDate } from '../src/blueprint.mjs';
-import { checkAll, copyFolder, DEFAULTS, findMistake, parseEnv, recognise, writeEnv, writeTemplate } from '../src/settings.mjs';
+import { checkAll, copyFolder, DEFAULTS, findMistake, groupOf, parseEnv, recognise, writeEnv, writeTemplate } from '../src/settings.mjs';
 import { guessOtps, readOtps, secretOf } from '../src/otp-import.mjs';
 import { secondsToWait, totp } from '../src/totp.mjs';
 import { vpnWatcher, withCredentials } from '../src/vpn.mjs';
@@ -13,7 +13,7 @@ import { vpnWatcher, withCredentials } from '../src/vpn.mjs';
 // Metro imports JSON without an attribute; Node needs one.
 registerHooks({ load: (url, context, next) => (url.endsWith('.json')
   ? { format: 'module', shortCircuit: true, source: `export default ${readFileSync(new URL(url), 'utf8')}` } : next(url, context)) });
-const { autoDecision, statusStates, holidaysFrom, reminders, setupItems, todayPlan, usableData } = await import('../src/plan.mjs');
+const { autoDecision, statusStates, holidaysFrom, isDesktopTime, movedTime, punchTimes, reminders, setupItems, todayPlan, usableData } = await import('../src/plan.mjs');
 
 const SECRET = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
 
@@ -161,6 +161,21 @@ test('reminders skip weekends, holidays, leave and what is done', () => {
   assert.ok(!list.some(({ date }) => ['2026-12-26', '2026-12-27', '2027-01-01'].includes(date)));
   assert.equal(new Date(list[0].at).toISOString(), '2026-12-23T10:33:00.000Z');
   assert.deepEqual(todayPlan({ attendance, holidays, isOn: true, date: '2026-12-23', time: '18:00' }).punchOut, ['running', 'Chờ tự chấm']);
+});
+
+test('every missing setting has a page to be filled in', () => {
+  const groups = Object.fromEntries(checkAll(DEFAULTS, false).map(({ key }) => [key, groupOf(key)]));
+  assert.deepEqual([groups.profile, groups.VPN_USERNAME, groups.BLUEPRINT_TOTP_SECRET], ['VPN', 'VPN', 'Blueprint']);
+});
+
+test('the user can move the times, but not out of the punch hours', () => {
+  assert.deepEqual(punchTimes({}), { in: '08:12', out: '17:33' });
+  assert.deepEqual(punchTimes({ autoTimes: { in: '08:22', out: '17:30' } }), { in: '08:22', out: '17:33' });
+  assert.deepEqual([movedTime('in', '08:12', -15), movedTime('in', '06:03', -15), movedTime('out', '17:33', -15), movedTime('out', '21:59', 15)], ['07:57', '06:00', '17:31', '22:00']);
+  assert.deepEqual(['08:12', '17:33', '08:15', '08:29', '17:31'].map(isDesktopTime), [false, false, true, true, true]);
+  const attendance = { today: '12/23/2026', days: [day('12/23/2026')], leaves: [] };
+  const list = reminders({ attendance, holidays: {}, times: { in: '08:22', out: '18:01' }, now: Date.parse('2026-12-23T08:15:00+07:00') });
+  assert.deepEqual(list.slice(0, 2).map(({ at }) => new Date(at).toISOString()), ['2026-12-23T01:22:00.000Z', '2026-12-23T11:01:00.000Z']);
 });
 
 test('the notification bar plans its states ahead', () => {

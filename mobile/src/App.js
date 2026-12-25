@@ -114,7 +114,7 @@ function Main({ clv }) {
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg, paddingTop: insets.top }}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
-        <TabPage index={index}><ScrollView
+        <TabPage index={index} count={Object.keys(TABS).length} onSwipe={(by) => pick(Object.keys(TABS)[index + by])}><ScrollView
           key={tab} keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 32, width: '100%', maxWidth: 640, alignSelf: 'center' }}
           refreshControl={FREE_TABS.includes(tab) ? undefined : <RefreshControl refreshing={false} onRefresh={clv.refresh} colors={[theme.action]} progressBackgroundColor={theme.card} />}
         >

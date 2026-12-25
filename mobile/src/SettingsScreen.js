@@ -1,7 +1,11 @@
+// The account: what is there and what is missing, the two forms, a test login, and the saved files.
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Platform, Switch, View } from 'react-native';
 import { Field } from './Field';
-import { FIELDS, VPN_MODES } from './settings.mjs';
-import { Button, Card, Checklist, Choice, Text, Title, useTheme } from './ui';
+import { FIELDS, groupOf, VPN_MODES } from './settings.mjs';
+import { Button, Card, Checklist, Choice, Pill, Sections, Text, useTheme } from './ui';
+
+const SECTIONS = { summary: 'Tổng', Blueprint: 'Blueprint', VPN: 'VPN', test: 'Test', files: 'File' };
 
 function confirmErase(onConfirm) {
   if (Platform.OS === 'web') return onConfirm();
@@ -9,65 +13,122 @@ function confirmErase(onConfirm) {
     [{ text: 'Hủy', style: 'cancel' }, { text: 'Xóa', style: 'destructive', onPress: onConfirm }]);
 }
 
-export function SettingsScreen({ clv }) {
+function Summary({ clv }) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Checklist items={clv.checklist} />
+      <Button primary={!clv.isReady} disabled={clv.isLocked} onPress={clv.openImport}>{clv.isReady ? 'Nhập lại từ file' : 'Nhập bằng file'}</Button>
+      <Text muted size={13}>Nhận file .ovpn, .env và ảnh mã QR 2FA. Muốn gõ tay thì mở tab Blueprint và VPN.</Text>
+      <Text muted size={13}>App dùng bản lưu trong thư mục riêng, app khác không đọc được. Gỡ app là mất bản này.</Text>
+    </View>
+  );
+}
+
+/** The fields of one group. Saving covers both groups. */
+function Form({ clv, group, onSave, children }) {
   const theme = useTheme();
-  const { draft, isLocked: isBusy } = clv;
-  const fields = (group) => FIELDS.filter((field) => field.group === group).map((field) => (
-    <Field key={field.key} clv={clv} field={field} />
-  ));
   return (
     <>
-      <Text accessibilityRole="header" bold size={24}>Tài khoản và VPN</Text>
-      <View style={{ marginTop: 14, gap: 10 }}>
-        <Checklist items={clv.checklist} />
-        <Button primary={!clv.isReady} disabled={isBusy} onPress={clv.openImport}>{clv.isReady ? 'Nhập lại từ file' : 'Nhập phần còn thiếu'}</Button>
-      </View>
+      {FIELDS.filter((field) => field.group === group).map((field) => <Field key={field.key} clv={clv} field={field} />)}
+      {children}
+      <Button primary disabled={clv.isLocked} onPress={onSave} style={{ marginTop: 20 }}>Lưu</Button>
+      {clv.isDirty && <Text bold size={13} color={theme.tones.warn[1]} style={{ marginTop: 8 }}>Có thay đổi chưa lưu.</Text>}
+    </>
+  );
+}
 
-      <Title>Blueprint</Title>
-      {fields('Blueprint')}
-      <Title>VPN</Title>
-      {fields('VPN')}
+function VpnFile({ clv }) {
+  const theme = useTheme();
+  const name = clv.draft.profile?.name ?? clv.profileName;
+  return (
+    <Card style={{ padding: 14, gap: 10, marginBottom: 14, borderColor: name ? theme.line : theme.tones.bad[1] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Text bold>File VPN (.ovpn)</Text>
+        <View style={{ flexShrink: 1 }}><Pill tone={name ? 'ok' : 'bad'}>{name ? `✓ ${name}` : '✕ Chưa có'}</Pill></View>
+      </View>
+      <Button primary={!name} disabled={clv.isLocked} onPress={clv.pickFiles} style={{ minHeight: 46 }}>{name ? 'Chọn file khác' : 'Chọn file'}</Button>
+    </Card>
+  );
+}
+
+function VpnMode({ clv }) {
+  return (
+    <>
       <Text bold size={14} style={{ marginBottom: 6 }}>Cách ghép mật khẩu</Text>
       <View accessibilityRole="radiogroup" style={{ gap: 8 }}>
         {Object.entries(VPN_MODES).map(([mode, label]) => (
-          <Choice key={mode} isPicked={draft.values.VPN_PASSWORD_MODE === mode} onPress={() => clv.setField('VPN_PASSWORD_MODE', mode)}>{label}</Choice>
+          <Choice key={mode} isPicked={clv.draft.values.VPN_PASSWORD_MODE === mode} onPress={() => clv.setField('VPN_PASSWORD_MODE', mode)}>{label}</Choice>
         ))}
       </View>
+    </>
+  );
+}
 
-      <View style={{ flexDirection: 'row', gap: 10, marginTop: 20 }}>
-        <Button disabled={isBusy} onPress={clv.test} style={{ flex: 1 }}>Thử</Button>
-        <Button primary disabled={isBusy} onPress={clv.save} style={{ flex: 2 }}>Lưu</Button>
+function Test({ clv, onTest }) {
+  return (
+    <Card style={{ padding: 14, gap: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <Text bold>Đăng nhập thử Blueprint</Text>
+        <Pill tone={clv.isVpnOn ? 'ok' : 'idle'}>{clv.isVpnOn ? 'VPN đang bật' : 'VPN đang tắt'}</Pill>
       </View>
-      {clv.isDirty && <Text bold size={13} color={theme.tones.warn[1]} style={{ marginTop: 8 }}>Có thay đổi chưa lưu.</Text>}
-      <Text muted size={13} style={{ marginTop: 8 }}>App dùng bản lưu trong thư mục riêng, app khác không đọc được. Gỡ app là mất bản này.</Text>
+      <Text muted size={13}>Dùng thông tin đang điền, kể cả chưa lưu. Không lưu gì và không chấm công. Ở ngoài công ty thì cần bật VPN trước.</Text>
+      <Button primary disabled={clv.isLocked} onPress={onTest}>Thử đăng nhập</Button>
+    </Card>
+  );
+}
 
-      {clv.isReady && (
-        <>
-          <Title>File đã lưu</Title>
-          <Card style={{ padding: 14, gap: 10 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text bold>Để bản xem trong Documents</Text>
-                <Text muted size={13}>File VPN và file env, mỗi user một thư mục. Có mật khẩu bên trong, đừng gửi cho ai.</Text>
-              </View>
-              <Switch
-                accessibilityLabel="Để bản xem trong Documents" value={clv.isCopyOn} disabled={isBusy} onValueChange={clv.setCopy}
-                trackColor={{ false: theme.line, true: theme.action }} thumbColor="#ffffff"
-              />
-            </View>
-            {clv.isCopyOn && (clv.copyPath
-              ? <><Text size={14} color={theme.action}>{clv.copyPath}</Text><Button onPress={clv.openCopy}>Mở thư mục</Button></>
-              : <><Text size={14} color={theme.tones.bad[1]}>Chưa ghi được. Nếu vừa cài lại app, xóa thư mục Documents/App/clt-daily cũ rồi thử lại.</Text><Button disabled={isBusy} onPress={() => clv.setCopy(true)}>Thử lại</Button></>)}
-          </Card>
-          <Title>Dùng OpenVPN Connect</Title>
-          <Text muted size={13} style={{ marginBottom: 10 }}>Cách bật tay: OpenVPN Connect không nhận mật khẩu từ app khác nên phải dán.</Text>
-          <View style={{ gap: 10 }}>
-            <Button disabled={isBusy} onPress={clv.openProfile}>Đưa file VPN vào OpenVPN Connect (1 lần đầu)</Button>
-            <Button disabled={isBusy} onPress={clv.openVpn}>Chép mật khẩu, mở OpenVPN Connect</Button>
+function Files({ clv }) {
+  const theme = useTheme();
+  if (!clv.isReady) return <Text muted>Chưa lưu tài khoản nên chưa có file nào.</Text>;
+  return (
+    <>
+      <Card style={{ padding: 14, gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <Text bold>Để bản xem trong Documents</Text>
+            <Text muted size={13}>File VPN và file env, mỗi user một thư mục. Có mật khẩu bên trong, đừng gửi cho ai.</Text>
           </View>
-          <Button danger disabled={isBusy} onPress={() => confirmErase(clv.erase)} style={{ marginTop: 28 }}>Xóa hết dữ liệu trong app</Button>
-        </>
-      )}
+          <Switch
+            accessibilityLabel="Để bản xem trong Documents" value={clv.isCopyOn} disabled={clv.isLocked} onValueChange={clv.setCopy}
+            trackColor={{ false: theme.line, true: theme.action }} thumbColor="#ffffff"
+          />
+        </View>
+        {clv.isCopyOn && (clv.copyPath
+          ? <><Text size={14} color={theme.action}>{clv.copyPath}</Text><Button onPress={clv.openCopy}>Mở thư mục</Button></>
+          : <><Text size={14} color={theme.tones.bad[1]}>Chưa ghi được. Nếu vừa cài lại app, xóa thư mục Documents/App/clt-daily cũ rồi thử lại.</Text><Button disabled={clv.isLocked} onPress={() => clv.setCopy(true)}>Thử lại</Button></>)}
+      </Card>
+      <Button danger disabled={clv.isLocked} onPress={() => confirmErase(clv.erase)} style={{ marginTop: 28 }}>Xóa hết dữ liệu trong app</Button>
+    </>
+  );
+}
+
+export function SettingsScreen({ clv }) {
+  const problems = clv.checklist.filter(({ state }) => state !== 'ok').map(({ key }) => groupOf(key));
+  const [picked, setPicked] = useState(problems[0] ?? 'summary');
+  /** Open the page where something is missing, unless this page has something missing itself. */
+  const showMissing = (groups = problems) => { if (groups.length && !groups.includes(picked)) setPicked(groups[0]); };
+  // The popup may have filled only a part.
+  const wasOpen = useRef(clv.isImportOpen);
+  useEffect(() => {
+    if (wasOpen.current && !clv.isImportOpen) showMissing();
+    wasOpen.current = clv.isImportOpen;
+  }, [clv.isImportOpen]);
+  const save = () => { showMissing(); clv.save(); };
+  // A login with half an account only counts as a failed one.
+  const test = () => {
+    const missing = problems.filter((group) => group === 'Blueprint');
+    if (missing.length) showMissing(missing);
+    else clv.test();
+  };
+  const count = (group) => problems.filter((item) => item === group).length;
+  return (
+    <>
+      <Sections items={SECTIONS} counts={{ Blueprint: count('Blueprint'), VPN: count('VPN') }} picked={picked} onPick={setPicked} />
+      {picked === 'summary' && <Summary clv={clv} />}
+      {picked === 'Blueprint' && <Form clv={clv} group="Blueprint" onSave={save} />}
+      {picked === 'VPN' && <><VpnFile clv={clv} /><Form clv={clv} group="VPN" onSave={save}><VpnMode clv={clv} /></Form></>}
+      {picked === 'test' && <Test clv={clv} onTest={test} />}
+      {picked === 'files' && <Files clv={clv} />}
     </>
   );
 }

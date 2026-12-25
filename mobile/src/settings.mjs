@@ -11,6 +11,8 @@ export const FIELDS = [
   { key: 'VPN_PASSWORD', group: 'VPN', label: 'Mật khẩu', secret: true },
   { key: 'VPN_TOTP_SECRET', group: 'VPN', label: 'Khóa 2FA', secret: true, hint: 'Khác với khóa của Blueprint.' },
 ];
+/** Where a setting belongs; the VPN file has no field of its own. */
+export const groupOf = (key) => FIELDS.find((field) => field.key === key)?.group ?? 'VPN';
 export const VPN_MODES = { 'password+otp': 'Mật khẩu + mã 2FA', otp: 'Chỉ mã 2FA', password: 'Chỉ mật khẩu' };
 export const DEFAULTS = { BLUEPRINT_BASE_URL: 'https://blueprint.cyberlogitec.com.vn', VPN_PASSWORD_MODE: 'password+otp' };
 const KEYS = ['BLUEPRINT_BASE_URL', ...FIELDS.map(({ key }) => key), 'VPN_PASSWORD_MODE'];
