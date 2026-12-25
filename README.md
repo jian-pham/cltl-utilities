@@ -114,7 +114,6 @@ Nằm trong `mobile/`, viết bằng React Native (Expo), dùng chung luật ch�
 - **Cấu hình:** có 4 tab con: Quyền, Automation, Tùy chọn, Giao diện. Quyền liệt kê các quyền cần bật trong máy (OpenVPN, thông báo, tự khởi chạy, pin), mục nào thiếu thì có nút mở đúng trang. Giao diện để chọn nền và màu.
   Máy Xiaomi: bật **Tự khởi chạy** (Autostart) cho clt-daily, không thì vuốt app là bị tắt hẳn.
 - **VPN:** cài [OpenVPN for Android](https://play.google.com/store/apps/details?id=de.blinkt.openvpn) thì app tự bật VPN, lần đầu Android hỏi quyền.
-  OpenVPN Connect không nhận mật khẩu từ app khác, nên với app đó chỉ có cách chép sẵn mật khẩu kèm mã 2FA để dán.
   Mỗi tài khoản VPN chỉ được 2 máy cùng lúc; máy thứ 3 bị báo sai đăng nhập.
 
 ```powershell

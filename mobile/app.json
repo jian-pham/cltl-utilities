@@ -25,6 +25,6 @@
         }
       ]
     },
-    "plugins": [["expo-notifications", { "color": "#1f56c4" }], ["expo-splash-screen", { "image": "./assets/splash-light.png", "imageWidth": 240, "backgroundColor": "#f5f7f6", "dark": { "image": "./assets/splash-dark.png", "backgroundColor": "#111715" } }], "./plugins/openvpn-query.js", "./plugins/windows-build.js", "./plugins/dev-app.js"]
+    "plugins": [["expo-notifications", { "color": "#1f56c4" }], ["expo-splash-screen", { "image": "./assets/splash-light.png", "imageWidth": 240, "backgroundColor": "#f5f7f6", "dark": { "image": "./assets/splash-dark.png", "backgroundColor": "#111715" } }], "./plugins/windows-build.js", "./plugins/dev-app.js"]
   }
 }

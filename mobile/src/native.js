@@ -1,6 +1,5 @@
-// Everything that touches the phone: files, network, clipboard, other apps and notifications.
+// Everything that touches the phone: files, network, other apps and notifications.
 import { requireOptionalNativeModule } from 'expo';
-import * as Clipboard from 'expo-clipboard';
 import { fetch as expoFetch } from 'expo/fetch';
 import { Directory, File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
@@ -12,7 +11,6 @@ import { vpnWatcher, withCredentials } from './vpn.mjs';
 
 export { WebView } from 'react-native-webview';
 
-const OPENVPN = 'net.openvpn.openvpn';
 const OPENVPN_FOR_ANDROID = 'de.blinkt.openvpn';
 // modules/clv-vpn
 const Vpn = requireOptionalNativeModule('ClvVpn');
@@ -204,33 +202,6 @@ export async function quitApp() {
   await Vpn?.quitApp();
 }
 export const hideStatus = async () => { await Vpn?.hideStatus(); };
-
-// ---- OpenVPN Connect: the user pastes the password ----
-
-export async function copySecret(text) {
-  await Clipboard.setStringAsync(text, { isSensitive: true });
-  setTimeout(() => Clipboard.setStringAsync('').catch(() => {}), 60_000);
-}
-
-export function openVpnApp() {
-  try {
-    IntentLauncher.openApplication(OPENVPN);
-  } catch {
-    Linking.openURL(`market://details?id=${OPENVPN}`).catch(() => {});
-    throw new Error('Máy chưa cài OpenVPN Connect.');
-  }
-}
-
-/** Hand the saved VPN file to OpenVPN Connect, so that nobody has to look for it. */
-export async function openProfile() {
-  try {
-    await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
-      data: findProfile().contentUri, type: 'application/x-openvpn-profile', flags: GRANT_READ,
-    });
-  } catch {
-    throw new Error('Không mở được file VPN. Kiểm tra đã cài OpenVPN Connect chưa.');
-  }
-}
 
 // ---- Reminders ----
 

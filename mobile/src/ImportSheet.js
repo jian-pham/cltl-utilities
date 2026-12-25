@@ -98,7 +98,7 @@ export function ImportSheet({ clv, onDone }) {
             {!clv.canStartVpn && (
               <Card style={{ padding: 14, gap: 10 }}>
                 <Text bold>Máy chưa có OpenVPN for Android</Text>
-                <Text muted size={13}>App cần nó để tự bật VPN. Cài xong quay lại đây là được. Đừng nhầm với OpenVPN Connect: app đó phải dán mật khẩu bằng tay.</Text>
+                <Text muted size={13}>App cần nó để tự bật VPN. Cài xong quay lại đây là được. Đừng nhầm với OpenVPN Connect.</Text>
                 <Button onPress={() => clv.setup.find(({ key }) => key === 'vpnApp').open()} style={{ minHeight: 46 }}>Mở CH Play để cài</Button>
               </Card>
             )}

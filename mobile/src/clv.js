@@ -269,7 +269,7 @@ function createClv() {
     const isOn = await checkVpn();
     if (!await canReach(isOn ? REACH_MS : REACH_WITHOUT_VPN_MS, signal)) {
       if (isOn) throw problem('VPN đang bật nhưng không vào được Blueprint. Tắt VPN bật lại, hoặc đổi mạng.');
-      if (!native.canStartVpn()) throw problem('Chưa bật VPN. Cài OpenVPN for Android để app tự bật, hoặc bật tay bằng OpenVPN Connect.');
+      if (!native.canStartVpn()) throw problem('Chưa bật VPN. Cài OpenVPN for Android để app tự bật.');
       await startVpn(signal);
       await checkVpn();
       // The routes can come up a moment after the VPN says that it is connected.
@@ -633,15 +633,6 @@ function createClv() {
 
   // ---- VPN ----
 
-  const asMessage = (error) => Object.assign(error, { isMessage: true });
-  /** For OpenVPN Connect, which takes no password from other apps. */
-  const openVpn = () => run('Đang lấy mã VPN', async ({ signal }) => {
-    // Under its own name: a code that was only copied may be copied again. Leave time to switch apps and paste.
-    change({ usedSteps: { ...live.data.usedSteps, copy: undefined } });
-    await native.copySecret(await vpnPassword('copy', 12, signal));
-    try { native.openVpnApp(); } catch (error) { throw asMessage(error); }
-    return 'Đã chép mật khẩu VPN, dán ngay vào OpenVPN Connect';
-  }, { canStop: true });
   /** Turn the VPN off. False when it is still on, such as one from another VPN app. */
   const disconnect = async (signal) => {
     if (!native.canStartVpn()) return false;
@@ -685,9 +676,6 @@ function createClv() {
       await native.quitApp();
     }
   };
-  const openProfile = () => run('Đang mở file VPN', async () => {
-    try { await native.openProfile(); } catch (error) { throw asMessage(error); }
-  });
 
   // ---- Life of the app ----
 
@@ -762,7 +750,7 @@ function createClv() {
     getState: () => state,
     start, act, change, setMessage, setNow,
     actions: {
-      refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, openVpn, linkVpn, stopVpn, end, openProfile, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
+      refresh, punch, stop, setAuto, setTime, setSkipped, setManual, setStatus, setCopy, openCopy, linkVpn, stopVpn, end, openImport, openOtpImport, closeImport, pickFiles, scanQr, saveTemplate, openTemplate, save, test, erase,
       installVpnApp: native.installVpnApp,
       setField: (key, value) => editDraft({ values: { ...live.draft.values, [key]: key.endsWith('TOTP_SECRET') ? secretOf(value) : value } }),
       setLook: (look) => change({ look: { ...live.data.look, ...look } }),
